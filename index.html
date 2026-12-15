@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jiaxing Plant - Day Since Last Injury</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ffffff;
+    font-family: Calibri, "Segoe UI", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 舞台：固定 1510 x 755 设计稿，等比缩放铺满窗口 */
+  #viewport {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #board {
+    position: relative;
+    width: 1510px;
+    height: 755px;
+    flex: 0 0 auto;
+    transform-origin: center center;
+    background: #ffffff;
+  }
+
+  /* 顶部 logo（引用同目录 logo.jpg，只取 logo + 标语部分，无边框） */
+  #logoClip {
+    position: absolute;
+    left: 69px;
+    top: 33px;
+    width: 506px;
+    height: 205px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  #logoClip img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 506px;
+    height: auto;
+    display: block;
+  }
+
+  /* XXXXXXXX Plant */
+  .plant {
+    position: absolute;
+    left: 0;
+    top: 280px;
+    width: 590px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 37px;
+    line-height: 1;
+    color: #111111;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  /* Day Since last Injury */
+  .subtitle {
+    position: absolute;
+    left: 0;
+    top: 334px;
+    width: 644px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 42px;
+    line-height: 1;
+    color: #111111;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  /* 天数方框 */
+  .num-box {
+    position: absolute;
+    left: 156px;
+    top: 486px;
+    width: 330px;
+    height: 85px;
+    border: 2px solid #000000;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .num-box .num {
+    font-size: 65px;
+    line-height: 1;
+    color: #000000;
+    letter-spacing: 0;
+  }
+  #numInput {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    text-align: center;
+    font-family: inherit;
+    font-size: 65px;
+    line-height: 1;
+    color: #000000;
+    display: none;
+  }
+  .num-box.editing { border-color: #1a73e8; }
+  .num-box.editing #numInput { display: block; }
+  .num-box.editing .num { display: none; }
+
+  /* 月份方框 */
+  .month-box {
+    position: absolute;
+    left: 156px;
+    top: 653px;
+    width: 330px;
+    height: 85px;
+    border: 2px solid #000000;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 71px;
+    line-height: 1;
+    color: #000000;
+    user-select: none;
+  }
+
+  /* 右上角日期时间框（每秒刷新，醒目） */
+  #clockBox {
+    position: absolute;
+    left: 810px;
+    top: 28px;
+    width: 584px;
+    height: 110px;
+    background: #595959;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    user-select: none;
+  }
+  #clockDate {
+    font-size: 27px;
+    line-height: 1;
+    letter-spacing: 1px;
+  }
+  #clockTime {
+    font-size: 60px;
+    line-height: 1;
+    font-weight: bold;
+    letter-spacing: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 日历 */
+  .cell {
+    position: absolute;
+    border: 1px solid #000000;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 50px;
+    line-height: 1;
+    color: #000000;
+    user-select: none;
+  }
+  .cell.done { background: #00B050; }
+  .cell.injury { background: #FE0000; }
+
+  /* 右上 / 右下 两个独立色块 */
+  .sq { position: absolute; border: 1px solid #000000; }
+  .sq.green { background: #00B050; }
+  .sq.red   { background: #FE0000; }
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="board">
+    <div id="logoClip">
+      <img src="logo.jpg" alt="Comer Industries / Walterscheid">
+    </div>
+
+    <div class="plant">XXXXXX Plant</div>
+
+    <div class="subtitle">Day Since last Injury</div>
+
+    <div class="num-box" id="numBox" title="Click to edit">
+      <span class="num" id="numText">1</span>
+      <input id="numInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="month-box" id="monthBox">December</div>
+
+    <div class="sq green" id="sqGreen"></div>
+    <div class="sq red" id="sqRed"></div>
+
+    <!-- 右上角日期时间 -->
+    <div id="clockBox">
+      <div id="clockDate">&nbsp;</div>
+      <div id="clockTime">--:--:--</div>
+    </div>
+
+    <!-- 日历格子由脚本生成 -->
+    <div id="calendar"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============ 基本参数 ============ */
+  var DESIGN_W = 1510, DESIGN_H = 755;
+
+  // 网格线坐标（与设计稿像素一致，保证线条清晰）
+  var COLS = [688, 789, 890, 991, 1092, 1193, 1294, 1395];
+  var ROWS = [153, 236, 319, 403, 486, 570, 653, 736];
+
+  // T 形日历的固定排版：[行号(1起), 起始列(1起), 格子数]
+  var SHAPE = [
+    [1, 3, 3],   // 1 2 3
+    [2, 3, 3],   // 4 5 6
+    [3, 1, 7],   // 7 8 9 10 11 12 13
+    [4, 1, 7],   // 14 ... 20
+    [5, 1, 7],   // 21 ... 27
+    [6, 3, 3],   // 28 29 30
+    [7, 3, 3]    // 31 + 两个空位
+  ];
+
+  var GREEN = "#00B050", RED = "#FE0000";
+  var DEFAULT_INJURY = "2026-12-01";  // 最近一次工伤日期：以后发生工伤，只改这一行即可
+  var STORE_KEY = "jiaxing_dsli_v2";  // v2：以工伤日期为准（v1 的旧数据自动忽略）
+  var RELOAD_MS = 5 * 60 * 1000;   // 每 5 分钟刷新
+
+  /* ============ 存储（localStorage → cookie → window.name 兜底） ============ */
+  var Store = {
+    read: function () {
+      try {
+        var v = localStorage.getItem(STORE_KEY);
+        if (v) return v;
+      } catch (e) {}
+      try {
+        var m = document.cookie.match(new RegExp("(?:^|; )" + STORE_KEY + "=([^;]*)"));
+        if (m) return decodeURIComponent(m[1]);
+      } catch (e) {}
+      try {
+        var n = window.name || "";
+        if (n.indexOf("JX|") === 0) return n.slice(3);
+      } catch (e) {}
+      return null;
+    },
+    write: function (v) {
+      try { localStorage.setItem(STORE_KEY, v); } catch (e) {}
+      try { document.cookie = STORE_KEY + "=" + encodeURIComponent(v) + ";path=/;max-age=31536000"; } catch (e) {}
+      try { window.name = "JX|" + v; } catch (e) {}
+    }
+  };
+
+  /* ============ 日期工具 ============ */
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function keyOf(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function todayKey() { return keyOf(new Date()); }
+  function diffDays(fromKey, toKey) {           // toKey - fromKey，按自然日计算
+    var a = fromKey.split("-").map(Number), b = toKey.split("-").map(Number);
+    var ta = Date.UTC(a[0], a[1] - 1, a[2]);
+    var tb = Date.UTC(b[0], b[1] - 1, b[2]);
+    return Math.round((tb - ta) / 86400000);
+  }
+  function shiftDays(baseKey, n) {              // 在 yyyy-mm-dd 上加/减 n 天
+    var p = baseKey.split("-").map(Number);
+    var d = new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
+    d.setDate(d.getDate() + n);
+    return keyOf(d);
+  }
+
+  /* ============ 状态：只记录「最近一次工伤日期」 ============ */
+  // 显示值 = 今天 - 工伤日期 → 12/2 显示 1，12/3 显示 2，逐天累加
+  function loadState() {
+    var raw = Store.read(), s = null;
+    if (raw) {
+      try { s = JSON.parse(raw); } catch (e) { s = null; }
+    }
+    if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s.injury || "")) {
+      s = { injury: DEFAULT_INJURY };
+      Store.write(JSON.stringify(s));
+    }
+    return s;
+  }
+  function saveState(s) { Store.write(JSON.stringify(s)); }
+
+  var state = loadState();
+
+  function currentValue() {
+    var d = diffDays(state.injury, todayKey());
+    if (!isFinite(d) || d < 0) d = 0;            // 系统时间回拨或未来日期时不出现负数
+    return d;
+  }
+
+  // 工伤日若落在当前显示的月份，返回其「日」，否则返回 -1
+  function injuryDayThisMonth() {
+    var p = state.injury.split("-").map(Number), now = new Date();
+    return (p[0] === now.getFullYear() && p[1] === now.getMonth() + 1) ? p[2] : -1;
+  }
+
+  /* ============ 渲染天数 ============ */
+  var numBox = document.getElementById("numBox");
+  var numText = document.getElementById("numText");
+  var numInput = document.getElementById("numInput");
+
+  function renderNumber() {
+    numText.textContent = String(currentValue());
+  }
+
+  function beginEdit() {
+    if (numBox.classList.contains("editing")) return;
+    numInput.value = String(currentValue());
+    numBox.classList.add("editing");
+    numInput.focus();
+    numInput.select();
+  }
+
+  function commitEdit() {
+    if (!numBox.classList.contains("editing")) return;
+    var v = parseInt(String(numInput.value).replace(/[^\d-]/g, ""), 10);
+    if (isFinite(v) && v >= 0) {
+      // 手动输入 N → 反推工伤日 = 今天往前 N 天（输入 0 即把今天标为工伤日）
+      state.injury = shiftDays(todayKey(), -v);
+      saveState(state);
+      paintCalendar();
+    }
+    numBox.classList.remove("editing");
+    renderNumber();
+  }
+
+  numBox.addEventListener("click", function () { beginEdit(); });
+  numInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); numInput.blur(); }
+    else if (e.key === "Escape") { numInput.value = String(currentValue()); numInput.blur(); }
+  });
+  numInput.addEventListener("blur", commitEdit);
+
+  /* ============ 渲染日历 ============ */
+  var calHost = document.getElementById("calendar");
+  var MONTHS = ["January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"];
+  var WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  /* ============ 右上角日期时间（每秒跳动） ============ */
+  var clockDateEl = document.getElementById("clockDate");
+  var clockTimeEl = document.getElementById("clockTime");
+
+  function tickClock() {
+    var n = new Date();
+    clockDateEl.textContent = WEEKDAYS[n.getDay()] + ", " + n.getDate() + " " +
+                              MONTHS[n.getMonth()] + " " + n.getFullYear();
+    clockTimeEl.textContent = pad2(n.getHours()) + ":" + pad2(n.getMinutes()) + ":" + pad2(n.getSeconds());
+  }
+  tickClock();
+  setInterval(tickClock, 250);
+
+  var cells = [];   // {el, day}
+
+  function buildCalendar() {
+    calHost.innerHTML = "";
+    cells = [];
+    var day = 0;
+    for (var i = 0; i < SHAPE.length; i++) {
+      var row = SHAPE[i][0], startCol = SHAPE[i][1], count = SHAPE[i][2];
+      for (var c = 0; c < count; c++) {
+        day++;
+        var col = startCol + c;
+        var el = document.createElement("div");
+        el.className = "cell";
+        el.style.left = COLS[col - 1] + "px";
+        el.style.top = ROWS[row - 1] + "px";
+        el.style.width = (COLS[col] - COLS[col - 1]) + "px";
+        el.style.height = (ROWS[row] - ROWS[row - 1]) + "px";
+        calHost.appendChild(el);
+        cells.push({ el: el, day: day });
+      }
+    }
+  }
+
+  function paintCalendar() {
+    var now = new Date();
+    var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    var today = now.getDate();
+    var injuryDay = injuryDayThisMonth();
+    for (var i = 0; i < cells.length; i++) {
+      var c = cells[i];
+      var isInjury = (c.day === injuryDay);
+      if (c.day <= daysInMonth) {
+        c.el.textContent = String(c.day);
+        c.el.classList.toggle("injury", isInjury);                    // 工伤日：红
+        c.el.classList.toggle("done", c.day <= today && !isInjury);  // 今天及之前：绿
+      } else {
+        c.el.textContent = "";
+        c.el.classList.remove("injury");
+        c.el.classList.remove("done");
+      }
+    }
+    document.getElementById("monthBox").textContent = MONTHS[now.getMonth()];
+    document.getElementById("sqGreen").style.background = GREEN;
+    document.getElementById("sqRed").style.background = RED;
+  }
+
+  /* ============ 右上 / 右下色块位置（与日历格子同尺寸） ============ */
+  function placeSquares() {
+    var w = COLS[6] - COLS[5], h = ROWS[1] - ROWS[0];
+    var g = document.getElementById("sqGreen"), r = document.getElementById("sqRed");
+    g.style.left = COLS[6] + "px"; g.style.top = ROWS[0] + "px";
+    g.style.width = w + "px"; g.style.height = h + "px";
+    r.style.left = COLS[6] + "px"; r.style.top = ROWS[6] + "px";
+    r.style.width = w + "px"; r.style.height = h + "px";
+  }
+
+  /* ============ 缩放适配窗口 ============ */
+  var board = document.getElementById("board");
+  function fit() {
+    var s = Math.min(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H);
+    board.style.transform = "scale(" + s + ")";
+  }
+  window.addEventListener("resize", fit);
+
+  /* ============ 启动 ============ */
+  buildCalendar();
+  placeSquares();
+  paintCalendar();
+  renderNumber();
+  fit();
+
+  // 每 30 秒校对一次（跨天时自动更新，无需等刷新）
+  var lastDay = todayKey();
+  setInterval(function () {
+    var k = todayKey();
+    if (k !== lastDay) {
+      lastDay = k;
+      paintCalendar();
+      renderNumber();
+    }
+  }, 30 * 1000);
+
+  // 每 5 分钟刷新页面（正在输入时不打断，输入结束后再刷）
+  function scheduleReload() {
+    setTimeout(function () {
+      if (numBox.classList.contains("editing")) { scheduleReload(); return; }
+      location.reload();
+    }, RELOAD_MS);
+  }
+  scheduleReload();
+})();
+</script>
+</body>
+</html>
